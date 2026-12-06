@@ -3,20 +3,41 @@ import AppKit
 enum MenuIconFactory {
     private static var fileIconCache: [NewFileType: NSImage] = [:]
 
+    private static var isDarkMode: Bool {
+        UserDefaults.standard.string(forKey: "AppleInterfaceStyle")?.lowercased() == "dark"
+    }
+
     static func symbolIcon(_ name: String, fallback: String? = nil) -> NSImage? {
-        let cfg = NSImage.SymbolConfiguration(pointSize: 13, weight: .medium)
-        if let img = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
-            .withSymbolConfiguration(cfg) {
-            img.isTemplate = true
-            return img
+        let cfg = NSImage.SymbolConfiguration(pointSize: 13.5, weight: .regular)
+        let base = NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(cfg)
+            ?? fallback.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil)?.withSymbolConfiguration(cfg) }
+        guard let base else { return nil }
+
+        // FinderSync XPC drops isTemplate, so pre-tint for current system appearance.
+        let tint: NSColor = isDarkMode
+            ? NSColor(calibratedWhite: 0.96, alpha: 0.92)
+            : NSColor(calibratedWhite: 0.14, alpha: 0.90)
+
+        let canvas = NSSize(width: 16, height: 16)
+        let rendered = NSImage(size: canvas, flipped: false) { rect in
+            let maxSide: CGFloat = 14.5
+            let srcSize = base.size
+            let scale = min(maxSide / max(srcSize.width, 1), maxSide / max(srcSize.height, 1))
+            let drawW = srcSize.width * scale
+            let drawH = srcSize.height * scale
+            let drawRect = NSRect(
+                x: (rect.width - drawW) / 2.0,
+                y: (rect.height - drawH) / 2.0,
+                width: drawW,
+                height: drawH
+            )
+            base.draw(in: drawRect, from: .zero, operation: .sourceOver, fraction: 1.0)
+            tint.set()
+            rect.fill(using: .sourceAtop)
+            return true
         }
-        if let fallback,
-           let img = NSImage(systemSymbolName: fallback, accessibilityDescription: nil)?
-            .withSymbolConfiguration(cfg) {
-            img.isTemplate = true
-            return img
-        }
-        return nil
+        rendered.isTemplate = false
+        return rendered
     }
 
     static func fileTypeIcon(for type: NewFileType) -> NSImage {
