@@ -94,20 +94,28 @@ final class FinderSync: FIFinderSync {
 
         let menu = NSMenu(title: "")
 
-        // 1. 新建文件
+        // 1. 新建文件（仅剩 1 项时直接平铺在一级菜单）
         if settings.enableNewFile && !settings.enabledNewFileTypes.isEmpty && dir != nil {
-            let newFileItem = NSMenuItem(title: "新建文件", action: nil, keyEquivalent: "")
-            newFileItem.image = MenuIconFactory.symbolIcon("doc.badge.plus", fallback: "doc")
-            let subMenu = NSMenu(title: "新建文件")
-            for fileType in settings.enabledNewFileTypes {
-                let item = NSMenuItem(title: fileType.title, action: #selector(handleNewFile(_:)), keyEquivalent: "")
-                item.target = self
-                item.representedObject = fileType.rawValue
-                item.image = MenuIconFactory.fileTypeIcon(for: fileType)
-                subMenu.addItem(item)
+            if settings.enabledNewFileTypes.count == 1, let onlyType = settings.enabledNewFileTypes.first {
+                let singleItem = NSMenuItem(title: "新建 \(onlyType.title)", action: #selector(handleNewFile(_:)), keyEquivalent: "")
+                singleItem.target = self
+                singleItem.representedObject = onlyType.rawValue
+                singleItem.image = MenuIconFactory.symbolIcon("doc.badge.plus", fallback: "doc")
+                menu.addItem(singleItem)
+            } else {
+                let newFileItem = NSMenuItem(title: "新建文件", action: nil, keyEquivalent: "")
+                newFileItem.image = MenuIconFactory.symbolIcon("doc.badge.plus", fallback: "doc")
+                let subMenu = NSMenu(title: "新建文件")
+                for fileType in settings.enabledNewFileTypes {
+                    let item = NSMenuItem(title: fileType.title, action: #selector(handleNewFile(_:)), keyEquivalent: "")
+                    item.target = self
+                    item.representedObject = fileType.rawValue
+                    item.image = MenuIconFactory.fileTypeIcon(for: fileType)
+                    subMenu.addItem(item)
+                }
+                newFileItem.submenu = subMenu
+                menu.addItem(newFileItem)
             }
-            newFileItem.submenu = subMenu
-            menu.addItem(newFileItem)
         }
 
         // 2. 剪切 & 粘贴到此位置（移动）
