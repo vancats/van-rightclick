@@ -19,11 +19,17 @@
   - 用户级 LaunchAgent 开机自启。
   - 基于 GitHub Releases `latest.json` 的自动更新（校验 SHA256、`codesign` 与 Bundle ID 后原子替换重启）。
 
-## 让 AI 一键安装并启动（新电脑）
+## 一键安装并启动（新电脑）
 
-直接把下面这句话发给新电脑上的 AI 即可自动完成下载、校验、安装与启动：
+直接发给 AI：
 
-> 帮我安装并启动 macOS 应用 RightClick：从 https://github.com/vancats/van-rightclick/releases/latest/download/latest.json 获取最新版本的 `zipUrl` 和 `sha256`，下载并校验 SHA256 后解压出 `RightClick.app` 安装到 `/Applications/RightClick.app`，执行 `xattr -cr /Applications/RightClick.app` 清除隔离属性、刷新 LaunchServices 并通过 `pluginkit -a /Applications/RightClick.app/Contents/PlugIns/RightClickFinderSync.appex && pluginkit -e use -i me.vancats.rightclick.finder-sync` 启用访达扩展后打开运行。
+> 帮我安装并启动 RightClick：运行 `curl -fsSL https://raw.githubusercontent.com/vancats/van-rightclick/main/scripts/install.sh | bash`
+
+或者直接在终端执行：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/vancats/van-rightclick/main/scripts/install.sh | bash
+```
 
 ## 本地构建与发版
 
