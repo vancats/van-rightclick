@@ -243,7 +243,7 @@ struct PreferencesView: View {
                     Text("应用更新")
                         .font(.system(size: 13, weight: .semibold))
 
-                    Toggle("每天自动检查一次更新", isOn: Binding(
+                    Toggle("每小时自动检查一次更新", isOn: Binding(
                         get: { store.settings.autoCheckUpdates },
                         set: { val in store.update { $0.autoCheckUpdates = val } }
                     ))
