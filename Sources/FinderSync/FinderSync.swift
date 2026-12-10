@@ -99,7 +99,7 @@ final class FinderSync: FIFinderSync {
             if settings.enabledNewFileTypes.count == 1, let onlyType = settings.enabledNewFileTypes.first {
                 let singleItem = NSMenuItem(title: "新建 \(onlyType.title)", action: #selector(handleNewFile(_:)), keyEquivalent: "")
                 singleItem.target = self
-                singleItem.representedObject = onlyType.rawValue
+                singleItem.tag = menuTag(for: onlyType)
                 singleItem.image = MenuIconFactory.symbolIcon("doc.badge.plus", fallback: "doc")
                 menu.addItem(singleItem)
             } else {
@@ -109,7 +109,7 @@ final class FinderSync: FIFinderSync {
                 for fileType in settings.enabledNewFileTypes {
                     let item = NSMenuItem(title: fileType.title, action: #selector(handleNewFile(_:)), keyEquivalent: "")
                     item.target = self
-                    item.representedObject = fileType.rawValue
+                    item.tag = menuTag(for: fileType)
                     item.image = MenuIconFactory.fileTypeIcon(for: fileType)
                     subMenu.addItem(item)
                 }
@@ -170,9 +170,25 @@ final class FinderSync: FIFinderSync {
 
     // MARK: - Actions
 
+    private static let fileTypeTagOffset = 100
+
+    private func menuTag(for fileType: NewFileType) -> Int {
+        Self.fileTypeTagOffset + (NewFileType.allCases.firstIndex(of: fileType) ?? 0)
+    }
+
+    private func resolveFileType(from sender: NSMenuItem) -> NewFileType? {
+        // FinderSync XPC drops representedObject; resolve via tag first, then title fallback.
+        let index = sender.tag - Self.fileTypeTagOffset
+        if index >= 0 && index < NewFileType.allCases.count {
+            return NewFileType.allCases[index]
+        }
+        return NewFileType.allCases.first {
+            $0.title == sender.title || "新建 \($0.title)" == sender.title
+        }
+    }
+
     @objc private func handleNewFile(_ sender: NSMenuItem) {
-        guard let raw = sender.representedObject as? String,
-              let fileType = NewFileType(rawValue: raw),
+        guard let fileType = resolveFileType(from: sender),
               let dir = targetDirectory(preferSelectedFolder: true) else {
             return
         }
