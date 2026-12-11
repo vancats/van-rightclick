@@ -1,8 +1,10 @@
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 enum PreferencesTab: String, CaseIterable, Identifiable {
     case menuFeatures = "右键功能"
+    case openWith = "打开方式"
     case general = "通用"
 
     var id: String { rawValue }
@@ -10,6 +12,7 @@ enum PreferencesTab: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .menuFeatures: return "cursorarrow.click.2"
+        case .openWith: return "arrow.up.forward.app"
         case .general: return "gearshape"
         }
     }
@@ -72,6 +75,8 @@ struct PreferencesView: View {
             switch selectedTab {
             case .menuFeatures:
                 menuFeaturesTab
+            case .openWith:
+                openWithTab
             case .general:
                 generalTab
             }
@@ -103,16 +108,6 @@ struct PreferencesView: View {
                         isOn: Binding(
                             get: { store.settings.enablePermanentDelete },
                             set: { val in store.update { $0.enablePermanentDelete = val } }
-                        )
-                    )
-                    Divider()
-                    featureToggleRow(
-                        icon: "apple.terminal",
-                        title: "进入终端",
-                        subtitle: "在当前目录或选中文件夹中打开终端",
-                        isOn: Binding(
-                            get: { store.settings.enableOpenTerminal },
-                            set: { val in store.update { $0.enableOpenTerminal = val } }
                         )
                     )
                     Divider()
@@ -172,6 +167,150 @@ struct PreferencesView: View {
                         }
                     }
                     .opacity(store.settings.enableNewFile ? 1.0 : 0.45)
+                }
+            }
+        }
+    }
+
+    // MARK: - 打开方式
+
+    private var openWithTab: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            card {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text("右键打开方式")
+                            .font(.system(size: 13, weight: .semibold))
+                        Spacer()
+                        Toggle("", isOn: Binding(
+                            get: { store.settings.enableOpenTerminal },
+                            set: { val in store.update { $0.enableOpenTerminal = val } }
+                        ))
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
+                    }
+
+                    Text("仅勾选 1 个应用时直接平铺在一级菜单；勾选多个时自动收进「打开方式」子菜单。")
+                        .font(.system(size: 11.5))
+                        .foregroundColor(.secondary)
+
+                    Divider()
+
+                    if store.settings.openWithApps.isEmpty {
+                        Text("尚未添加任何应用，点击下方「添加应用」选择终端或编辑器。")
+                            .font(.system(size: 12))
+                            .foregroundColor(.secondary)
+                            .padding(.vertical, 8)
+                    } else {
+                        ScrollView {
+                            VStack(spacing: 6) {
+                                ForEach(store.settings.openWithApps) { app in
+                                    openWithRow(app)
+                                }
+                            }
+                        }
+                        .frame(maxHeight: 240)
+                    }
+
+                    Divider()
+
+                    HStack(spacing: 8) {
+                        Button("添加应用...") {
+                            pickCustomApp()
+                        }
+                        .controlSize(.small)
+
+                        Button("扫描常用应用") {
+                            scanInstalledPresets()
+                        }
+                        .controlSize(.small)
+
+                        Spacer()
+                    }
+                }
+                .opacity(store.settings.enableOpenTerminal ? 1.0 : 0.55)
+            }
+        }
+    }
+
+    private func openWithRow(_ app: OpenWithApp) -> some View {
+        HStack(spacing: 8) {
+            Toggle("", isOn: Binding(
+                get: { app.isEnabled },
+                set: { val in
+                    store.update { s in
+                        if let idx = s.openWithApps.firstIndex(where: { $0.id == app.id }) {
+                            s.openWithApps[idx].isEnabled = val
+                        }
+                    }
+                }
+            ))
+            .labelsHidden()
+            .toggleStyle(.checkbox)
+            .disabled(!store.settings.enableOpenTerminal)
+
+            Image(nsImage: NSWorkspace.shared.icon(forFile: app.appPath))
+                .resizable()
+                .frame(width: 18, height: 18)
+
+            VStack(alignment: .leading, spacing: 1) {
+                Text(app.name)
+                    .font(.system(size: 12.5, weight: .medium))
+                Text(app.appPath)
+                    .font(.system(size: 10.5))
+                    .foregroundColor(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+
+            Spacer()
+
+            Button {
+                store.update { s in
+                    s.openWithApps.removeAll { $0.id == app.id }
+                }
+            } label: {
+                Image(systemName: "xmark.circle.fill")
+                    .font(.system(size: 13))
+                    .foregroundColor(.secondary)
+            }
+            .buttonStyle(.plain)
+            .help("移除")
+        }
+        .padding(.vertical, 2)
+    }
+
+    private func pickCustomApp() {
+        let panel = NSOpenPanel()
+        panel.title = "选择要添加的应用"
+        panel.directoryURL = URL(fileURLWithPath: "/Applications", isDirectory: true)
+        panel.allowedContentTypes = [.application]
+        panel.allowsMultipleSelection = true
+        panel.canChooseDirectories = false
+        guard panel.runModal() == .OK else { return }
+
+        store.update { s in
+            for url in panel.urls {
+                let path = url.path
+                guard !s.openWithApps.contains(where: { $0.appPath == path }) else { continue }
+                let displayName = url.deletingPathExtension().lastPathComponent
+                s.openWithApps.append(OpenWithApp(
+                    id: path,
+                    name: displayName,
+                    appPath: path,
+                    isEnabled: true
+                ))
+            }
+        }
+    }
+
+    private func scanInstalledPresets() {
+        let detected = OpenWithApp.detectInstalledPresets()
+        store.update { s in
+            for preset in detected {
+                if !s.openWithApps.contains(where: { $0.appPath == preset.appPath }) {
+                    s.openWithApps.append(preset)
                 }
             }
         }

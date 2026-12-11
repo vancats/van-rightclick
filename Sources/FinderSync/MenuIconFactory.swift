@@ -2,6 +2,22 @@ import AppKit
 
 enum MenuIconFactory {
     private static var fileIconCache: [NewFileType: NSImage] = [:]
+    private static var appIconCache: [String: NSImage] = [:]
+
+    static func appIcon(forPath path: String) -> NSImage? {
+        if let cached = appIconCache[path] {
+            return cached
+        }
+        let raw = NSWorkspace.shared.icon(forFile: path)
+        let canvas = NSSize(width: 16, height: 16)
+        let resized = NSImage(size: canvas, flipped: false) { rect in
+            raw.draw(in: rect)
+            return true
+        }
+        resized.isTemplate = false
+        appIconCache[path] = resized
+        return resized
+    }
 
     private static var isDarkMode: Bool {
         UserDefaults.standard.string(forKey: "AppleInterfaceStyle")?.lowercased() == "dark"

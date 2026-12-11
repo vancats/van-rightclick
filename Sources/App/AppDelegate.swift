@@ -160,10 +160,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             pb.setString(payload.itemPaths.joined(separator: "\n"), forType: .string)
 
         case .openTerminal:
-            guard let dirPath = payload.targetDirectory else { return }
-            let dirURL = URL(fileURLWithPath: dirPath, isDirectory: true)
-            let terminalURL = URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app")
-            NSWorkspace.shared.open([dirURL], withApplicationAt: terminalURL, configuration: NSWorkspace.OpenConfiguration()) { _, _ in }
+            let appPath = payload.appPath ?? "/System/Applications/Utilities/Terminal.app"
+            guard FileManager.default.fileExists(atPath: appPath) else {
+                showAlert(title: "未找到目标应用", message: "应用路径不存在：\(appPath)")
+                return
+            }
+            let appURL = URL(fileURLWithPath: appPath)
+            let targets: [URL]
+            if OpenWithApp.isTerminalLike(appPath: appPath) {
+                guard let dirPath = payload.targetDirectory else { return }
+                targets = [URL(fileURLWithPath: dirPath, isDirectory: true)]
+            } else if !payload.itemPaths.isEmpty {
+                targets = payload.itemPaths.map { URL(fileURLWithPath: $0) }
+            } else if let dirPath = payload.targetDirectory {
+                targets = [URL(fileURLWithPath: dirPath, isDirectory: true)]
+            } else {
+                return
+            }
+            NSWorkspace.shared.open(targets, withApplicationAt: appURL, configuration: NSWorkspace.OpenConfiguration()) { _, _ in }
 
         case .permanentDelete:
             let urls = payload.itemPaths.map { URL(fileURLWithPath: $0) }

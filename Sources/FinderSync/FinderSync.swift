@@ -149,12 +149,39 @@ final class FinderSync: FIFinderSync {
             }
         }
 
-        // 4. 进入终端
-        if settings.enableOpenTerminal && dir != nil {
-            let termItem = NSMenuItem(title: "进入终端", action: #selector(handleOpenTerminal(_:)), keyEquivalent: "")
-            termItem.target = self
-            termItem.image = MenuIconFactory.symbolIcon("apple.terminal", fallback: "terminal")
-            menu.addItem(termItem)
+        // 4. 打开方式（仅勾选 1 个应用时直接平铺在一级菜单）
+        let enabledApps = settings.openWithApps.filter(\.isEnabled)
+        if settings.enableOpenTerminal && !enabledApps.isEmpty && (dir != nil || !selectedItems.isEmpty) {
+            if enabledApps.count == 1, let onlyApp = enabledApps.first {
+                let singleItem = NSMenuItem(
+                    title: "用 \(onlyApp.name) 打开",
+                    action: #selector(handleOpenWithApp(_:)),
+                    keyEquivalent: ""
+                )
+                singleItem.target = self
+                singleItem.tag = Self.openAppTagOffset
+                singleItem.image = MenuIconFactory.appIcon(forPath: onlyApp.appPath)
+                    ?? MenuIconFactory.symbolIcon("apple.terminal", fallback: "terminal")
+                menu.addItem(singleItem)
+            } else {
+                let openMenu = NSMenuItem(title: "打开方式", action: nil, keyEquivalent: "")
+                openMenu.image = MenuIconFactory.symbolIcon("arrow.up.forward.app", fallback: "apple.terminal")
+                let subMenu = NSMenu(title: "打开方式")
+                for (index, app) in enabledApps.enumerated() {
+                    let item = NSMenuItem(
+                        title: app.name,
+                        action: #selector(handleOpenWithApp(_:)),
+                        keyEquivalent: ""
+                    )
+                    item.target = self
+                    item.tag = Self.openAppTagOffset + index
+                    item.image = MenuIconFactory.appIcon(forPath: app.appPath)
+                        ?? MenuIconFactory.symbolIcon("apple.terminal", fallback: "terminal")
+                    subMenu.addItem(item)
+                }
+                openMenu.submenu = subMenu
+                menu.addItem(openMenu)
+            }
         }
 
         // 5. 彻底删除
@@ -171,6 +198,7 @@ final class FinderSync: FIFinderSync {
     // MARK: - Actions
 
     private static let fileTypeTagOffset = 100
+    private static let openAppTagOffset = 200
 
     private func menuTag(for fileType: NewFileType) -> Int {
         Self.fileTypeTagOffset + (NewFileType.allCases.firstIndex(of: fileType) ?? 0)
@@ -252,13 +280,29 @@ final class FinderSync: FIFinderSync {
         pb.setString(text, forType: .string)
     }
 
-    @objc private func handleOpenTerminal(_ sender: NSMenuItem) {
-        guard let dir = targetDirectory(preferSelectedFolder: true) else { return }
+    @objc private func handleOpenWithApp(_ sender: NSMenuItem) {
+        let enabledApps = currentSettings().openWithApps.filter(\.isEnabled)
+        let app: OpenWithApp? = {
+            let index = sender.tag - Self.openAppTagOffset
+            if index >= 0 && index < enabledApps.count {
+                return enabledApps[index]
+            }
+            return enabledApps.first {
+                $0.name == sender.title || "用 \($0.name) 打开" == sender.title
+            }
+        }()
+        guard let app else { return }
+
+        let dir = targetDirectory(preferSelectedFolder: true)
+        let selected = FIFinderSyncController.default().selectedItemURLs() ?? []
+        guard dir != nil || !selected.isEmpty else { return }
+
         dispatchToHost(FinderActionPayload(
             kind: .openTerminal,
-            targetDirectory: dir.path,
-            itemPaths: [],
-            fileType: nil
+            targetDirectory: dir?.path,
+            itemPaths: selected.map(\.path),
+            fileType: nil,
+            appPath: app.appPath
         ))
     }
 

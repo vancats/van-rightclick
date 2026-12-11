@@ -30,6 +30,56 @@ enum NewFileType: String, CaseIterable, Codable, Identifiable, Sendable {
     var defaultBaseName: String { "未命名" }
 }
 
+struct OpenWithApp: Codable, Equatable, Identifiable, Sendable {
+    var id: String
+    var name: String
+    var appPath: String
+    var isEnabled: Bool
+
+    static let knownPresets: [(name: String, path: String, defaultEnabled: Bool)] = [
+        ("终端", "/System/Applications/Utilities/Terminal.app", true),
+        ("Rex", "/Applications/Rex.app", true),
+        ("VS Code", "/Applications/Visual Studio Code.app", true),
+        ("Antigravity", "/Applications/Antigravity.app", true),
+        ("Qoder", "/Applications/Qoder.app", true),
+        ("Cursor", "/Applications/Cursor.app", true),
+        ("iTerm", "/Applications/iTerm.app", true),
+        ("Warp", "/Applications/Warp.app", true),
+        ("Ghostty", "/Applications/Ghostty.app", true),
+        ("Zed", "/Applications/Zed.app", true),
+        ("Windsurf", "/Applications/Windsurf.app", true),
+        ("Trae", "/Applications/Trae.app", true),
+    ]
+
+    static func detectInstalledPresets() -> [OpenWithApp] {
+        let fm = FileManager.default
+        var list: [OpenWithApp] = []
+        for preset in knownPresets where fm.fileExists(atPath: preset.path) {
+            list.append(OpenWithApp(
+                id: preset.path,
+                name: preset.name,
+                appPath: preset.path,
+                isEnabled: preset.defaultEnabled
+            ))
+        }
+        if list.isEmpty {
+            list.append(OpenWithApp(
+                id: "/System/Applications/Utilities/Terminal.app",
+                name: "终端",
+                appPath: "/System/Applications/Utilities/Terminal.app",
+                isEnabled: true
+            ))
+        }
+        return list
+    }
+
+    static func isTerminalLike(appPath: String) -> Bool {
+        let lower = URL(fileURLWithPath: appPath).deletingPathExtension().lastPathComponent.lowercased()
+        let terminals: Set<String> = ["terminal", "iterm", "iterm2", "warp", "ghostty", "rex", "kitty", "alacritty", "wezterm", "hyper"]
+        return terminals.contains(lower)
+    }
+}
+
 struct AppSettings: Codable, Equatable, Sendable {
     var showMenuBarIcon: Bool = true
     var launchAtLogin: Bool = false
@@ -41,6 +91,7 @@ struct AppSettings: Codable, Equatable, Sendable {
     var enabledNewFileTypes: [NewFileType] = NewFileType.allCases
     var enablePermanentDelete: Bool = true
     var enableOpenTerminal: Bool = true
+    var openWithApps: [OpenWithApp] = OpenWithApp.detectInstalledPresets()
     var enableCut: Bool = true
     var enableCopyPath: Bool = true
 
@@ -55,6 +106,7 @@ struct AppSettings: Codable, Equatable, Sendable {
         case enabledNewFileTypes
         case enablePermanentDelete
         case enableOpenTerminal
+        case openWithApps
         case enableCut
         case enableCopyPath
     }
@@ -71,6 +123,7 @@ struct AppSettings: Codable, Equatable, Sendable {
         enabledNewFileTypes = try c.decodeIfPresent([NewFileType].self, forKey: .enabledNewFileTypes) ?? NewFileType.allCases
         enablePermanentDelete = try c.decodeIfPresent(Bool.self, forKey: .enablePermanentDelete) ?? true
         enableOpenTerminal = try c.decodeIfPresent(Bool.self, forKey: .enableOpenTerminal) ?? true
+        openWithApps = try c.decodeIfPresent([OpenWithApp].self, forKey: .openWithApps) ?? OpenWithApp.detectInstalledPresets()
         enableCut = try c.decodeIfPresent(Bool.self, forKey: .enableCut) ?? true
         enableCopyPath = try c.decodeIfPresent(Bool.self, forKey: .enableCopyPath) ?? true
     }
@@ -114,6 +167,7 @@ struct FinderActionPayload: Codable, Sendable {
     var targetDirectory: String?
     var itemPaths: [String]
     var fileType: NewFileType?
+    var appPath: String? = nil
 }
 
 enum SharedNotifications {

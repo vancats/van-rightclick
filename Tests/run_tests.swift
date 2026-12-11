@@ -32,9 +32,12 @@ enum TestRunner {
         try assertTrue(s.enabledNewFileTypes == NewFileType.allCases, "canonical order preserved")
 
         s.enablePermanentDelete = false
+        s.openWithApps.append(OpenWithApp(id: "/Applications/Qoder.app", name: "Qoder", appPath: "/Applications/Qoder.app", isEnabled: true))
         let data = try JSONEncoder().encode(s)
         let decoded = try JSONDecoder().decode(AppSettings.self, from: data)
         try assertTrue(decoded == s, "round-trip equal")
+        try assertTrue(OpenWithApp.isTerminalLike(appPath: "/Applications/Rex.app"), "Rex is terminal-like")
+        try assertTrue(!OpenWithApp.isTerminalLike(appPath: "/Applications/Visual Studio Code.app"), "VS Code is editor")
     }
 
     static func testFileCreationAndCollision() throws {
